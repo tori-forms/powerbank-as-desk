@@ -571,7 +571,7 @@ var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxLbgbwpMhBBSUMye
   } catch (e) { }
 })();
 var DEMO_MODE = false;
-var BUILD_ID = 'e1a238c8813a', NEW_VER = false;
+var BUILD_ID = 'e48659776139', NEW_VER = false;
 function verBusy_() {
   if (typeof LT !== 'undefined' && LT.devs && ltRunning()) return true;
   return [].some.call(document.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=number]'), function (x) { return !x.readOnly && x.value; });
@@ -5362,16 +5362,18 @@ function ltSetSn(D, v) {
   if (v) ltLoadHist([v]).then(function () { ltDraw(D); });
   ltDraw(D);
 }
+function ltCleared_(d) { return d.state === 'done' && !!d.saved && !d.sn && !!(d.cond && d.cond.sn); }
 function ltDraw(D) {
   var el = D.el; if (!el) return;
-  var k = function (n) { return el.querySelector('[data-k=' + n + ']'); }, L = D.live, R = D.result, c = D.cond || {};
+  var cl = ltCleared_(D), k = function (n) { return el.querySelector('[data-k=' + n + ']'); }, L = D.live, R = cl ? null : D.result, c = D.cond || {};
   var st = D.err ? ['bad', D.lost ? '연결 끊김' : '통신 오류'] : D.state === 'arm' ? ['wait', D.resuming ? '이어서 시험 대기' : '출력 대기'] : D.state === 'check' ? ['run', D.resuming ? '이어서 시험 준비' : '케이블 점검 중'] : D.state === 'run' ? ['run', D.pauses ? '시험 중 (이어서)' : '시험 중'] : D.needManual ? ['bad', '결과 확인 필요'] : D.state === 'paused' ? ['wait', '중간 멈춤'] : D.state === 'done' ? ['ok', '완료'] : ['idle', L && L.on ? '부하 ON (대기)' : '대기'];
+  if (cl) st = ['idle', '대기'];
   k('pill').className = 'ltpill ' + st[0]; k('pill').textContent = st[1];
   var next = D.state === 'done' && D.sn && c.sn && D.sn !== c.sn;
-  var snNow = (D.state === 'run' || D.state === 'done' || D.state === 'paused') && c.sn && !next ? c.sn : D.sn;
+  var snNow = (D.state === 'run' || D.state === 'done' || D.state === 'paused') && c.sn && !next && !cl ? c.sn : D.sn;
   k('model').innerHTML = snNow ? mtag(modelOfSn(snNow)) : '';
   k('hist').innerHTML = snNow ? ltHistHtml(snNow, D.cid) : '';
-  var curPur = (D.state === 'run' || D.state === 'done') && c.purpose && !next ? c.purpose : ltPurOf(D), ps = k('pur');
+  var curPur = (D.state === 'run' || D.state === 'done') && c.purpose && !next && !cl ? c.purpose : ltPurOf(D), ps = k('pur');
   if (ps && document.activeElement !== ps && ps.value !== curPur) ps.value = curPur;
   var cs = k('cond'); if (cs && document.activeElement !== cs) cs.value = ltSlotMap_()[D.no] || '';
   if (ps) { ps.style.fontWeight = '700'; ps.style.color = curPur === '회수분 검사' ? '#c2410c' : curPur === '입고 QC' ? '#1d4ed8' : ''; }
@@ -5386,8 +5388,8 @@ function ltDraw(D) {
     k('mah').textContent = R && D.state === 'done' ? Math.round(R.mah).toLocaleString() : est ? '≈' + Math.round(est.mah - b0.mah).toLocaleString() : live ? Math.round(L.mah - b.mah).toLocaleString() : pt ? Math.round(pt.mah).toLocaleString() : '-';
   }
   var tEnd = D.state === 'done' ? D.endAt : D.state === 'paused' ? (D.partial ? D.partial.t : D.pausedAt) : Date.now();
-  k('tm').textContent = D.startAt && (D.state === 'run' || D.state === 'done' || D.state === 'paused') ? (D.state === 'done' && R ? ltHms(R.sec) : ltHms((tEnd - D.startAt - (D.pauseMs || 0)) / 1000)) : '-';
-  k('meta').textContent = (D.state === 'run' || D.state === 'done' || D.state === 'paused' ? '조건 ' + c.cur + 'A · 차단 ' + c.cut + 'V · ' + (LT_PUR_LABEL[c.purpose] || c.purpose || '') + ' · ' : '') +
+  k('tm').textContent = D.startAt && !cl && (D.state === 'run' || D.state === 'done' || D.state === 'paused') ? (D.state === 'done' && R ? ltHms(R.sec) : ltHms((tEnd - D.startAt - (D.pauseMs || 0)) / 1000)) : '-';
+  k('meta').textContent = (!cl && (D.state === 'run' || D.state === 'done' || D.state === 'paused') ? '조건 ' + c.cur + 'A · 차단 ' + c.cut + 'V · ' + (LT_PUR_LABEL[c.purpose] || c.purpose || '') + ' · ' : '') +
     (D.setCur != null && D.setCut != null ? '장비 설정 ' + (['CC', 'CV', 'CR', 'CP'][D.mode] || '?') + ' ' + D.setCur.toFixed(2) + 'A / 차단 ' + D.setCut.toFixed(2) + 'V' : '') + (L && L.temp != null ? ' · MOS ' + L.temp.toFixed(1) + '℃' : '');
   var msg = '', ck = D.check;
   if (D.err) msg += '<div class="ltbox bad">' + esc(D.err) + '</div>';
@@ -5420,7 +5422,7 @@ function ltDraw(D) {
         (D.saveErr ? '<span style="color:var(--red)">' + esc(D.saveErr) + '</span> ' : '') + (sn ? '<button class="btn sm pri" data-lt="save">이 결과 저장</button>' : '<span class="muted">S/N을 넣으면 저장할 수 있어요</span>')) + '</div></div>';
   }
   k('res').innerHTML = res;
-  ltChart(k('cv'), D.log.map(function (r) { return r[1]; }), ['#3182f6']);
+  ltChart(k('cv'), cl ? [] : D.log.map(function (r) { return r[1]; }), ['#3182f6']);
 }
 function ltChart(cv, data, colors, multi) {
   if (!cv) return;
@@ -5467,11 +5469,11 @@ function ltRemoteSec(d) {
   return ((LTR.live.agentAt || LTR.live.ms) - d.startAt - (d.pauseMs || 0)) / 1000;
 }
 function ltRemoteCard(d, i) {
-  var L = d.live, R = d.result, c = d.cond || {}, st = ltRemoteState(d), sn = (d.state === 'run' || d.state === 'done') && c.sn ? c.sn : d.sn;
+  var cl = ltCleared_(d), L = d.live, R = cl ? null : d.result, c = d.cond || {}, st = cl ? ['idle', '대기'] : ltRemoteState(d), sn = (d.state === 'run' || d.state === 'done') && c.sn && !cl ? c.sn : d.sn;
   var b = d.base || (L ? { wh: L.wh, mah: L.mah } : null), run = d.state === 'run';
   var cell = function (l, v, k) { return '<div><span>' + l + '</span><b' + (k ? ' data-rk="' + k + '"' : '') + '>' + v + '</b></div>'; };
   var wh = R ? R.wh.toFixed(2) : run && L && b ? (L.wh - b.wh).toFixed(2) : '-', mah = R ? Math.round(R.mah).toLocaleString() : run && L && b ? Math.round(L.mah - b.mah).toLocaleString() : '-';
-  var sec = ltRemoteSec(d), ck = d.check, msg = '';
+  var sec = cl ? null : ltRemoteSec(d), ck = cl ? null : d.check, msg = '';
   if (d.err) msg += '<div class="ltbox bad">' + esc(d.err) + '</div>';
   if (d.msg) msg += '<div class="ltbox ' + esc(d.msg[0]) + '">' + esc(d.msg[1]) + '</div>';
   if (ck && ck.v1 != null && (run || d.state === 'done')) msg += '<div class="small" style="margin-top:6px;color:' + (ck.ok ? 'var(--green)' : 'var(--amber)') + '">' + (ck.ok ? '✓ 케이블 점검 통과' : '⚠ 케이블 점검 무시하고 시험') + ' · 1A 기준 ' + (+ck.v1).toFixed(2) + 'V</div>';
@@ -5483,8 +5485,8 @@ function ltRemoteCard(d, i) {
     (sn ? '<div class="lthist small">' + ltHistHtml(sn, d.cid) + '</div>' : '') +
     '<div class="ltm">' + cell('전압', L ? L.v.toFixed(3) + 'V' : '-') + cell('전류', L ? L.a.toFixed(3) + 'A' : '-') + cell('전력', L ? (L.v * L.a).toFixed(2) + 'W' : '-') +
     cell('이번 시험 Wh', wh) + cell('이번 시험 mAh', mah) + cell('경과', sec == null ? '-' : ltHms(sec), run ? 'tm' + i : '') + '</div>' +
-    (d.curve && d.curve.length > 1 ? '<canvas data-rcv="' + i + '" width="600" height="130"></canvas>' : '') +
-    '<div class="small muted" style="margin-top:6px">' + (run || d.state === 'done' ? '조건 ' + esc(c.cur) + 'A · 차단 ' + esc(c.cut) + 'V · ' + esc(LT_PUR_LABEL[c.purpose] || c.purpose || '') : '') + (L && L.temp != null ? ' · MOS ' + (+L.temp).toFixed(1) + '℃' : '') + '</div>' + msg + '</div></div>';
+    (!cl && d.curve && d.curve.length > 1 ? '<canvas data-rcv="' + i + '" width="600" height="130"></canvas>' : '') +
+    '<div class="small muted" style="margin-top:6px">' + (run || (d.state === 'done' && !cl) ? '조건 ' + esc(c.cur) + 'A · 차단 ' + esc(c.cut) + 'V · ' + esc(LT_PUR_LABEL[c.purpose] || c.purpose || '') : '') + (L && L.temp != null ? ' · MOS ' + (+L.temp).toFixed(1) + '℃' : '') + '</div>' + msg + '</div></div>';
 }
 function ltRemotePaint() {
   var box = $('#ltRemote'); if (!box) return;
@@ -6065,8 +6067,8 @@ ACT.ltXlsx = function () { return ltXlsx(); };
 ACT.ltRep = function (d) {
   if (d.sn) return ltReport([d.sn], d.all ? 'all' : 'last');
   var done = [];
-  LT.devs.forEach(function (D) { var sn = (D.cond && D.cond.sn) || D.sn; if (D.state === 'done' && D.saved && sn) done.push(sn); });
-  if (!done.length && LTR.live && LTR.live.devices) LTR.live.devices.forEach(function (x) { var sn = (x.cond && x.cond.sn) || x.sn; if (x.state === 'done' && x.saved && sn) done.push(sn); });
+  LT.devs.forEach(function (D) { var sn = (D.cond && D.cond.sn) || D.sn; if (D.state === 'done' && D.saved && sn && !ltCleared_(D)) done.push(sn); });
+  if (!done.length && LTR.live && LTR.live.devices) LTR.live.devices.forEach(function (x) { var sn = (x.cond && x.cond.sn) || x.sn; if (x.state === 'done' && x.saved && sn && !ltCleared_(x)) done.push(sn); });
   modal('용량 시험 성적서', '<div class="small" style="margin-bottom:8px">성적서로 받을 S/N을 적어 주세요 (줄바꿈·쉼표로 여러 개, 스캔 가능). ' + (done.length ? '지금 <b>완료·저장된 칸 ' + done.length + '개</b>를 미리 넣어 뒀어요 — 필요 없는 줄은 지우세요.' : '') + '</div>' +
     '<textarea class="inp mono" id="lrSns" rows="7" style="width:100%">' + esc(done.join('\n')) + '</textarea>' +
     '<div class="row" style="margin-top:8px;gap:10px"><label class="small nowrap"><input type="radio" name="lrMode" value="last" checked> S/N별 최근 시험 1건</label><label class="small nowrap"><input type="radio" name="lrMode" value="all"> 시험 이력 전부</label></div>' +
