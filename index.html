@@ -571,7 +571,7 @@ var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxLbgbwpMhBBSUMye
   } catch (e) { }
 })();
 var DEMO_MODE = false;
-var BUILD_ID = 'bdf47f5ca49f', NEW_VER = false;
+var BUILD_ID = 'e1a238c8813a', NEW_VER = false;
 function verBusy_() {
   if (typeof LT !== 'undefined' && LT.devs && ltRunning()) return true;
   return [].some.call(document.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=number]'), function (x) { return !x.readOnly && x.value; });
@@ -844,7 +844,8 @@ function cstate(c) {
   if (st.held && (st.b === 'ret_fail' || st.b === 'ret_need' || st.b === 'ret_short' || (st.b === 'ret_doing' && st.ret === 'req'))) st.b = 'cs_hold';
   return st;
 }
-function unitChk(u) { return u.disposition !== '미회수' && (/^S\/N 상이\(/.test(u.flags || '') || u.flags === '추가 회수'); }
+function unitChk(u) { return u.disposition !== '미회수' && (/^S\/N 상이\(/.test(u.flags || '') || recvExtra_(u)); }
+function recvExtra_(u) { return String(u.flags || '').split(' / ').some(function (x) { x = x.trim(); return x === '총량 초과 회수' || x === '추가 회수'; }); }
 function markPhantom_(us) {
   var by = {};
   us.forEach(function (u) { u._ph = false; if (u.recvSn && u.recvSn !== 'S/N 미식별') (by[u.recvSn] = by[u.recvSn] || []).push(u); });
@@ -870,7 +871,7 @@ function chkLines(st, short) {
   if (miss.length) out.push('<div><span class="pill p-red">회수 부족 ' + miss.length + '개 (' + st.units.length + '개 중 ' + st.scanned + '개 회수)</span> <span class="small">회수 안 된 S/N</span> <span class="mono small">' + miss.map(function (u) { return esc(missSn(u)); }).join(', ') + '</span></div>');
   st.chk.forEach(function (u) {
     var m = /접수 ([A-Z0-9]+)/.exec(u.flags || '');
-    out.push(u.flags === '추가 회수' ? '<div><span class="pill p-ship">접수에 없는 S/N</span> <span class="mono small">' + esc(u.recvSn) + '</span></div>'
+    out.push(recvExtra_(u) ? '<div><span class="pill p-ship">접수에 없는 S/N</span> <span class="mono small">' + esc(u.recvSn) + '</span></div>'
       : '<div><span class="pill p-ship">S/N 불일치</span> <span class="mono small">접수 ' + esc(m ? m[1] : u.origSn) + ' → 회수 ' + esc(u.recvSn) + '</span></div>');
   });
   return short ? out.slice(0, 2).join('') + (out.length > 2 ? '<div class="small muted">외 ' + (out.length - 2) + '건</div>' : '') : out.join('');
@@ -973,7 +974,7 @@ function isMobile_() { return window.matchMedia ? window.matchMedia('(max-width:
 function render() {
   if (GATED || !$('#nav')) return;
   var k = counts();
-  var badge = CS() ? {} : { inbox: k.inboxNew, ship: k.ship_wait, ret: k.retAll, recv: k.recv_wait + orphOpen_().length, inspect: k.inspectUnits };
+  var badge = CS() ? {} : { inbox: k.inboxNew, ship: k.ship_wait, ret: k.retAll, recv: recvRows_().length, inspect: k.inspectUnits };
   if (CS() && CS_HIDE[S.view]) S.view = 'home';
   $('#nav').innerHTML = VIEWS.filter(function (v) { return !(CS() ? CS_HIDE : IN_HIDE)[v[0]]; }).map(function (v) {
     var n = badge[v[0]];
@@ -986,7 +987,7 @@ function render() {
   var t = VIEWS.filter(function (v) { return v[0] === S.view; })[0];
   document.body.classList.toggle('cs', CS());
   $('#title').textContent = t[2];
-  var sub = { home: '', inbox: 'Slack #ext-볼타레스-티오더 접수 양식 자동 수집', cases: '교환 출고 → 반품 신청 → 회수 입고', export: '필요한 자료를 골라 엑셀 한 파일로 — 자료마다 시트 하나', recv: '도착한 회수품 바코드를 찍어 AS 건에 등록 · 수량 부족 · 출처 모르는 S/N 확인', inspect: '등록된 회수품의 판정 · 원인 · 처분', results: 'AS 회수품 · 수입검사 · 고객사 HQC에서 확인된 불량의 검사 결과 — 판정별로 전산 처리할 때 보세요', loss: '성능저하 · 증상 없음으로 교환해 준 손실 (교체품 · 택배 · 인건비 − 양품화 회수) — 사내 전용', yang: 'AS 회수분 중 용량이 양산 차수 평균 80% 이상이면 양품화 대상 · 미만이거나 다른 불량이면 양품화 불가 — 사내 전용', shipqc: '교체 재고 수입검사 · 납품 출하검사 불량을 한 곳에서 — 사내 전용', shipdoc: '파렛트별 출하 성적서 (샘플 = 파렛트 안에서 용량 테스트한 S/N) — 사내 전용', delivlog: '고객사로 나간 신품 출고 기록 — 언제 무엇이 몇 개 나갔는지 (AS 교환과 따로) · 사내 전용', guide: '제품 구성 · 사양 · 사용 방법 · 매뉴얼', analysis: '모델별 불량 데이터', stock: '폼즈 지하1층 창고 · 3PL 창고에 있는 재고를 파렛트 단위로 — 입고·출고 기록과 양산 차수는 오른쪽 탭', settings: '연동 상태와 티오더 시트 동기화', ltres: '저장된 용량 시험 전체 — 기간·구분·조건으로 거르거나 S/N으로 찾아요', lookup: '바코드를 찍거나 S/N 여러 개를 붙여넣으면 매장 · 상태 · 판정 · 용량이 바로 나와요' }[S.view] || '';
+  var sub = { home: '', inbox: 'Slack #ext-볼타레스-티오더 접수 양식 자동 수집', cases: '교환 출고 → 반품 신청 → 회수 입고', export: '필요한 자료를 골라 엑셀 한 파일로 — 자료마다 시트 하나', recv: '바코드 스캔, 아래에 매장 확인 불가 회수분', inspect: '등록된 회수품의 판정 · 원인 · 처분', results: 'AS 회수품 · 수입검사 · 고객사 HQC에서 확인된 불량의 검사 결과 — 판정별로 전산 처리할 때 보세요', loss: '성능저하 · 증상 없음으로 교환해 준 손실 (교체품 · 택배 · 인건비 − 양품화 회수) — 사내 전용', yang: 'AS 회수분 중 용량이 양산 차수 평균 80% 이상이면 양품화 대상 · 미만이거나 다른 불량이면 양품화 불가 — 사내 전용', shipqc: '교체 재고 수입검사 · 납품 출하검사 불량을 한 곳에서 — 사내 전용', shipdoc: '파렛트별 출하 성적서 (샘플 = 파렛트 안에서 용량 테스트한 S/N) — 사내 전용', delivlog: '고객사로 나간 신품 출고 기록 — 언제 무엇이 몇 개 나갔는지 (AS 교환과 따로) · 사내 전용', guide: '제품 구성 · 사양 · 사용 방법 · 매뉴얼', analysis: '모델별 불량 데이터', stock: '폼즈 지하1층 창고 · 3PL 창고에 있는 재고를 파렛트 단위로 — 입고·출고 기록과 양산 차수는 오른쪽 탭', settings: '연동 상태와 티오더 시트 동기화', ltres: '저장된 용량 시험 전체 — 기간·구분·조건으로 거르거나 S/N으로 찾아요', lookup: '바코드를 찍거나 S/N 여러 개를 붙여넣으면 매장 · 상태 · 판정 · 용량이 바로 나와요' }[S.view] || '';
   $('#subtitle').textContent = sub; $('#subtitle').style.display = sub ? '' : 'none';
   var fn = { home: vHome, lookup: lookPanel_, inbox: vInbox, ship: vShip, ret: vReturn, recv: vRecv, inspect: vInspect, export: vExport, results: vResults, yang: vYang, loss: vLoss, shipqc: vShipQc, shipdoc: vShipDoc, delivlog: vDelivLog, guide: vGuide, stock: vStock, analysis: vAnalysis, settings: vSettings, loadtest: vLoadtest, ltres: vLtRes }[S.view];
   if (S.view === 'loadtest') ltBeforeRender();
@@ -1636,7 +1637,7 @@ function caseDrawer(c) {
   h += '<div class="sec"><h4>③ 유닛별 검사 · 처분 <span class="muted small">' + us.length + 'EA</span></h4><div class="tw"><table class="t"><thead><tr><th><input type="checkbox" data-act="unitAll"></th><th>접수 S/N</th><th>출고 S/N</th><th>회수 S/N</th><th>판정</th><th>원인</th><th>처분</th><th></th></tr></thead><tbody>' +
     us.map(function (u) {
       return '<tr><td><input type="checkbox" class="uSel" value="' + esc(u.id) + '"></td><td class="mono">' + esc(u.origSn || '-') + '</td><td class="mono">' + esc(u.outSn || '-') + '</td>' +
-        '<td class="mono">' + esc(u.recvSn || '-') + (u.flags ? '<div class="small" style="color:var(--amber)">' + esc(u.flags) + '</div>' : '') + '</td>' +
+        '<td class="mono">' + esc(u.recvSn || '-') + recvUndoBtn_(u, c) + (u.flags ? '<div class="small" style="color:var(--amber)">' + esc(u.flags) + '</div>' : '') + '</td>' +
         '<td>' + (u.verdict ? '<span class="pill ' + (u.verdict === '불량' ? 'p-red' : u.verdict === '정상' ? 'p-green' : 'p-violet') + '">' + esc(u.verdict) + '</span>' : '<span class="muted">-</span>') + (u.lot ? ' <span class="muted small">' + esc(u.lot) + '</span>' : '') + '</td>' +
         '<td class="small">' + esc(cz(u.cause) || '') + '</td><td class="small">' + (u.disposition ? '<b>' + esc(u.disposition) + '</b>' : '<span class="muted">-</span>') + '</td>' +
         '<td><button class="btn sm" data-act="inspectUnit" data-id="' + esc(u.id) + '">검사</button></td></tr>';
@@ -1656,12 +1657,95 @@ function caseDrawer(c) {
   return h + '</div>';
 }
 function vRecv() {
-  var rw = byBucket('recv_wait'), nShort = byBucket('ret_short').length + orphOpen_().length;
-  var sub = S.insp === 'short' ? 'short' : 'recv';
-  var tabs = '<div class="tabs">' +
-    '<button class="' + (sub === 'recv' ? 'on' : '') + '" data-act="inspTab" data-v="recv">회수 예정 · 회수 처리<span class="n">' + rw.length + '</span></button>' +
-    '<button class="' + (sub === 'short' ? 'on' : '') + '" data-act="inspTab" data-v="short">확인 필요<span class="n"' + (nShort ? ' style="background:var(--red);color:#fff"' : '') + '>' + nShort + '</span></button></div>';
-  return tabs + scopeBar(0) + (sub === 'short' ? shortPanel_() : scanPanel_(rw));
+  return '<div class="card"><div class="hd"><h3>바코드 스캔</h3></div><div class="bd">' +
+    '<textarea class="inp mono bigscan" id="rvScan" rows="4" style="width:100%;box-sizing:border-box;font-size:16px;resize:vertical" placeholder="바코드를 찍거나 S/N을 붙여넣으세요" autocomplete="off" autofocus></textarea>' +
+    '<div class="row" style="margin-top:8px"><button class="btn pri" data-act="rvGo">회수 처리</button><button class="btn sm" data-act="rvClear">지우기</button>' +
+    (orphOpen_().length ? '<span style="flex:1"></span><button class="btn sm' + (S.ofOpen ? ' pri' : '') + '" data-act="ofToggle">🔎 더미에서 찾기</button>' : '') + '</div>' +
+    '<div class="small muted" id="rvCnt" style="margin-top:4px"></div><input type="hidden" id="scanIn">' + recvNoSnRow_() + '</div></div>' +
+    (S.ofOpen ? '<div style="margin-top:14px">' + orphFindCard_() + '</div>' : '') + recvResCard_() + recvOrphCard_() + recvShortCard_();
+}
+function recvNoSnRow_() {
+  var opts = S.data.cases.filter(function (c) { return c.closed !== 'Y' && c.source !== 'qc' && unitsOf(c).some(isMiss); })
+    .sort(function (a, b) { return String(a.store).localeCompare(String(b.store)); })
+    .map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.store + ' ' + cid(c) + ' (빈 칸 ' + unitsOf(c).filter(isMiss).length + ')') + '</option>'; });
+  return '<div class="row" style="margin-top:10px"><span class="small"><b>S/N 식별 불가</b></span><select class="inp" id="nsCase" style="flex:1 1 220px;min-width:0"><option value="">매장 건 고르기</option>' + opts.join('') + '</select>' +
+    '<input class="inp" type="number" min="1" id="nsN" placeholder="수량" style="width:80px"><input class="inp" type="date" id="nsDate" value="' + esc(today()) + '"><button class="btn sm" data-act="recvNoSn">등록</button></div>';
+}
+function recvShortCard_() {
+  var n = S.data.cases.filter(function (c) { return IDX.st[c.id].b === 'ret_short' && tracked_(c); }).length;
+  if (!n) return '';
+  return '<div style="margin-top:14px"><button class="btn sm" data-act="recvShortTog">' + (S.recvShort ? '▾' : '▸') + ' 수량 부족 ' + n + '건</button></div>' + (S.recvShort ? '<div style="margin-top:8px">' + shortCasesCard_() + '</div>' : '');
+}
+function recvResCard_() {
+  var res = S.scan || []; if (!res.length) return '';
+  var n = { ok: 0, dup: 0, no: 0 };
+  var rows = res.map(function (r) {
+    var u = S.data.units.filter(function (x) { return x.recvSn === r.sn && !x._ph; })[0], c = (u && IDX.caseById[u.caseId]) || {}, m = String(r.msg || '');
+    var t = !u ? (r.status === 'inbox' ? 'AS 건 생성 전' : '매장 확인 불가') : r.status === 'dup' ? '이미 회수 처리됨' : u.caseId !== r.caseId ? '배정됨'
+      : /^우리 교환품/.test(m) ? '우리 교환품' : /^Slack/.test(m) ? 'Slack 접수 S/N' : '접수 S/N';
+    n[!u ? 'no' : r.status === 'dup' ? 'dup' : 'ok']++;
+    return '<tr><td class="mono"><b title="' + esc(r.sn) + '">…' + esc(String(r.sn).slice(-5)) + '</b></td><td>' + (u ? esc(c.store || '') + ' <span class="muted mono small">' + esc(cid(c)) + '</span>' : '-') + '</td>' +
+      '<td><span class="pill ' + (!u ? 'p-ship' : r.status === 'dup' ? 'p-gray' : t === '우리 교환품' ? 'p-blue' : 'p-done') + '">' + t + '</span></td>' +
+      '<td class="nowrap">' + (u && r.status !== 'dup' ? '<button class="btn sm" data-act="recvUndo" data-u="' + esc(u.id) + '">↩ 취소</button>' : '') + '</td></tr>';
+  });
+  return '<div class="card" style="margin-top:14px"><div class="hd"><h3>회수 결과</h3><span class="muted small">배정 ' + n.ok + ', 확인 불가 ' + n.no + (n.dup ? ', 이미 처리 ' + n.dup : '') + '</span><span style="flex:1"></span><button class="btn sm" data-act="scanClear">지우기</button></div>' +
+    '<div class="tw"><table class="t"><tbody>' + rows.join('') + '</tbody></table></div></div>';
+}
+function recvOrphCard_() {
+  var live = function (sn) { return S.data.units.filter(function (u) { return u.recvSn === sn && !u._ph; })[0]; };
+  var done = Object.keys(S.recvDone || {}).map(function (sn) { return { sn: sn, u: live(sn) }; }).filter(function (x) { return x.u; });
+  var L = recvRows_().filter(function (x) { return !done.some(function (d) { return d.sn === x.sn; }); }), pk = S.recvPick, at = (S.data.ecsn || []).reduce(function (a, e) { return String(e.lookedAt || '') > a ? String(e.lookedAt) : a; }, '');
+  return '<div class="card" style="margin-top:14px"><div class="hd"><h3>매장 확인 불가 회수분</h3><span class="muted small">' + L.length + '개' + (at ? ', 이카운트 ' + (d10(at) === today() ? '' : md(at) + ' ') + at.slice(11, 16) + ' 조회' : '') + '</span></div>' +
+    '<div class="tw"><table class="t"><thead><tr><th>S/N</th><th>이카운트</th><th>AS 인입</th><th></th><th></th></tr></thead><tbody>' +
+    done.map(function (x) {
+      var c = IDX.caseById[x.u.caseId] || {};
+      return '<tr style="background:var(--greenSoft)"><td class="mono"><b title="' + esc(x.sn) + '">…' + esc(x.sn.slice(-5)) + '</b></td><td colspan="3"><span class="pill p-done">배정됨</span> → <b>' + esc(c.store || '') + '</b> ' + esc(cid(c)) + '</td>' +
+        '<td class="nowrap"><button class="btn sm" data-act="recvUndo" data-u="' + esc(x.u.id) + '">↩ 취소</button></td></tr>';
+    }).join('') +
+    (L.length || done.length ? L.map(function (x) {
+      var key = x.unitId || x.sn, cur = x.unitId ? (IDX.unitById[x.unitId] || {}).caseId : '';
+      var pick = pk && pk.key === key ? x.cands.filter(function (c) { return c.caseId === pk.caseId; })[0] : null;
+      var btns = pick ? '<span class="small">→ <b>' + esc(pick.store) + '</b> ' + esc(pick.cid) + ' (빈 칸 ' + pick.free + ')</span> <button class="btn sm pri" data-act="recvPickGo">확인</button> <button class="btn sm" data-act="recvPick">취소</button>'
+        : x.cands.map(function (c) {
+          return c.caseId === cur ? '<button class="btn sm" data-act="recvKeep" data-u="' + esc(x.unitId) + '">그대로</button>'
+            : '<button class="btn sm" data-act="recvPick" data-k="' + esc(key) + '" data-id="' + esc(c.caseId) + '">' + esc(x.unitId ? c.store + josaRo_(c.store) + ' 옮기기' : c.store) + '</button>';
+        }).join(' ') + (x.unitId ? '' : ' <button class="btn sm" data-act="assignOpen" data-sn="' + esc(x.sn) + '">다른 건</button> <button class="btn sm" data-act="orphNote" data-sn="' + esc(x.sn) + '">메모</button> <button class="btn sm" data-act="orphDismiss" data-sn="' + esc(x.sn) + '">무시</button>');
+      var note = x.unitId ? '' : ((S.data.orphans || []).filter(function (o) { return o.sn === x.sn; })[0] || {}).note;
+      return '<tr><td class="mono"><b title="' + esc(x.sn) + '">…' + esc(x.sn.slice(-5)) + '</b>' + (note ? '<div class="small muted" style="font-family:inherit">' + esc(note) + '</div>' : '') + '</td><td>' + esc(x.ec || '-') + '</td><td>' + esc(x.slack || '-') + (x.unitId ? ' <span class="muted small">(지금 배정)</span>' : '') + '</td>' +
+        '<td>' + (x.why ? '<span class="pill ' + (x.why === '조회 대기' ? 'p-gray' : x.why === '이카운트 후보' ? 'p-blue' : 'p-ship') + '">' + x.why + '</span>' : '') + '</td><td class="nowrap">' + btns + '</td></tr>';
+    }).join('') : '<tr><td colspan="5"><div class="empty">매장 확인 불가 회수분이 없어요.</div></td></tr>') + '</tbody></table></div></div>';
+}
+function recvUndoBtn_(u, c) { return !CS() && c && c.closed !== 'Y' && c.source !== 'qc' && u.recvSn && u.recvSn !== 'S/N 미식별' && !u._ph && !u.verdict ? ' <button class="btn sm" data-act="recvUndo" data-g="1" data-u="' + esc(u.id) + '">↩ 취소</button>' : ''; }
+function josaRo_(s) { var w = String(s || '').replace(/[^가-힣A-Za-z0-9]+$/, ''), k = w.charCodeAt(w.length - 1) - 0xAC00; return k >= 0 && k < 11172 && k % 28 && k % 28 !== 8 ? '으로' : '로'; }
+function recvCaseFor_(store, sn) {
+  var sk = storeKeyC(store); if (!sk) return null;
+  var info = S.data.cases.filter(function (c) { return c.closed !== 'Y' && c.source !== 'qc' && storeKeyC(c.store) === sk; }).map(function (c) {
+    var miss = unitsOf(c).filter(isMiss);
+    return { c: c, exact: miss.some(function (u) { return u.origSn === sn; }), blank: miss.filter(function (u) { return !u.origSn || !modelOfSn(u.origSn); }).length, miss: miss.length,
+      arrived: shipsOf(c, 'return').some(function (r) { return r.doneAt; }) };
+  });
+  var byNew = function (a, b) { return (b.arrived - a.arrived) || String(b.c.outDate || b.c.createdAt || '').localeCompare(String(a.c.outDate || a.c.createdAt || '')); };
+  var p = info.filter(function (i) { return i.exact; })[0] || info.filter(function (i) { return i.blank; }).sort(byNew)[0] || info.filter(function (i) { return i.miss; }).sort(byNew)[0] || info.sort(byNew)[0];
+  return p ? { store: p.c.store, caseId: p.c.id, cid: cid(p.c), free: p.miss } : null;
+}
+function recvRows_() {
+  var ec = {}, keep = S.recvKeep || {}, out = [];
+  (S.data.ecsn || []).forEach(function (e) { ec[e.sn] = e; });
+  var cands = function (stores, sn) { var seen = {}, r = []; stores.forEach(function (st) { var k = storeKeyC(st), c = k && !seen[k] && recvCaseFor_(st, sn); seen[k] = 1; if (c) r.push(c); }); return r; };
+  orphOpen_().forEach(function (o) {
+    var e = ec[o.sn], hit = (S.data.inbox || []).filter(function (i) { return i.store && String(i.sns || '').indexOf(o.sn) >= 0; }).sort(function (a, b) { return String(b.postedAt).localeCompare(String(a.postedAt)); })[0];
+    var slack = hit ? hit.store : o.store || '', ecs = e && e.found === 'Y' ? e.store || '' : '', sk = storeKeyC(ecs), names = {};
+    if (sk) S.data.cases.forEach(function (c) { if (c.source !== 'qc' && c.store && storeKeyC(c.store) === sk) names[String(c.store).replace(/\s/g, '')] = 1; });
+    var why = !e ? '조회 대기' : !ecs ? '이카운트 없음' : (hit && storeKeyC(hit.store) !== sk) || Object.keys(names).length !== 1 ? '매장 다름' : '이카운트 후보';
+    out.push({ sn: o.sn, unitId: '', ec: ecs, slack: slack, why: why, cands: cands([slack, ecs], o.sn) });
+  });
+  S.data.units.forEach(function (u) {
+    var c = IDX.caseById[u.caseId], ecs = (String(u.flags || '').split(' / ').map(function (x) { return x.trim(); }).filter(function (x) { return /^이카운트: /.test(x); })[0] || '').replace(/^이카운트: /, '');
+    if (!ecs || !c || c.source === 'qc' || !u.recvSn || u._ph || u.verdict || keep[u.id] || storeKeyC(ecs) === storeKeyC(c.store)) return;
+    out.push({ sn: u.recvSn, unitId: u.id, ec: ecs, slack: c.store, why: '매장 다름',
+      cands: cands([ecs], u.recvSn).filter(function (x) { return x.caseId !== c.id; }).concat([{ store: c.store, caseId: c.id, cid: cid(c), free: unitsOf(c).filter(isMiss).length }]) });
+  });
+  return out;
 }
 var EX_SETS = [
   ['asunits', 'AS 건 · S/N 전체', 'S/N 한 줄씩 — 매장 · 접수 · 출고 · 회수 · 판정 · 처분 (기간 = 접수일)'],
@@ -2099,9 +2183,9 @@ function ofTargets_() {
 }
 function orphFindBox_() {
   var of = ofState_(), open = ofTargets_(), found = of.found.filter(function (sn) { return open.indexOf(sn) >= 0; }), left = open.filter(function (sn) { return found.indexOf(sn) < 0; }), r = of.last;
-  var M = { hit: ['var(--green)', '#fff', '🔔 찾았어요! 따로 빼 두세요'], again: ['var(--amber)', '#fff', '이미 찾은 제품이에요'], no: ['var(--line,#e5e7eb)', 'inherit', '찾는 제품이 아니에요'], bad: ['var(--red)', '#fff', 'S/N을 못 읽었어요 — 한/영 키가 한글이면 영문으로 바꿔 주세요'] };
+  var M = { hit: ['var(--green)', '#fff', '🔔 찾았어요! 따로 빼 두세요'], again: ['var(--amber)', '#fff', '이미 찾은 제품이에요'], no: ['var(--line,#e5e7eb)', 'inherit', '찾는 제품이 아니에요'], bad: ['var(--red)', '#fff', 'S/N을 못 읽었어요. 한/영 키가 한글이면 영문으로 바꿔 주세요'] };
   return (r ? '<div style="background:' + M[r.k][0] + ';color:' + M[r.k][1] + ';padding:12px 14px;border-radius:10px;margin-top:8px"><div style="font-size:' + (r.k === 'hit' ? 20 : 14) + 'px;font-weight:700">' + M[r.k][2] + '</div>' + (r.sn ? '<div class="mono" style="font-size:' + (r.k === 'hit' ? 18 : 13) + 'px;margin-top:2px">' + esc(r.sn) + '</div>' : '') + '</div>' : '') +
-    '<div class="small" style="margin-top:8px"><b>' + open.length + '개 중 ' + found.length + '개 찾음</b> · 찍은 횟수 ' + of.n + '번' + (left.length ? '</div><div class="small muted mono" style="margin-top:4px">아직 못 찾음: ' + left.map(esc).join(', ') + '</div>' : ' · 모두 찾았어요</div>');
+    '<div class="small" style="margin-top:8px"><b>' + open.length + '개 중 ' + found.length + '개 찾음</b>, 찍은 횟수 ' + of.n + '번' + (left.length ? '</div><div class="small muted mono" style="margin-top:4px">아직 못 찾음: ' + left.map(esc).join(', ') + '</div>' : ', 모두 찾았어요</div>');
 }
 function orphFindCard_() {
   if (CS() || !orphOpen_().length) return '';
@@ -2119,9 +2203,12 @@ function ofScan_(el) {
   var b = $('#ofBox'); if (b) b.innerHTML = orphFindBox_();
 }
 function shortPanel_() {
+  return '<div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div>' + shortCasesCard_() + '</div><div>' + orphFindCard_() + (orphCard_() || '<div class="card"><div class="hd"><h3>매장 출처 확인 불가 회수분</h3></div><div class="empty">없습니다.</div></div>') + '</div></div>';
+}
+function shortCasesCard_() {
   var shortCases = S.data.cases.filter(function (c) { return IDX.st[c.id].b === 'ret_short' && tracked_(c); })
     .sort(function (a, b) { return String(a.recvDate).localeCompare(String(b.recvDate)); });
-  var right = '<div class="card"><div class="hd"><h3>확인 필요 — 수량 부족 · S/N 불일치</h3><span class="muted small">' + shortCases.length + '건</span></div>' +
+  var right = '<div class="card"><div class="hd"><h3>확인 필요: 수량 부족, S/N 불일치</h3><span class="muted small">' + shortCases.length + '건</span></div>' +
     (shortCases.length ? shortCases.map(function (c) {
       var us = unitsOf(c), sc = us.filter(gotRecv).length;
       var miss = us.filter(isMiss);
@@ -2131,9 +2218,10 @@ function shortPanel_() {
         (miss.length ? '<div class="small" style="margin:4px 0;color:var(--red);font-weight:600">회수 부족 ' + miss.length + '개 (' + us.length + '개 중 ' + sc + '개 회수)</div><div class="small" style="margin:0 0 4px;color:var(--ink2)">회수 안 된 S/N: <span class="mono">' + miss.map(function (u) { return esc(missSn(u)); }).join(', ') + '</span></div>' : '<div style="margin:4px 0;line-height:1.9">' + chkLines(IDX.st[c.id], true) + '</div>') +
         '<div class="row"><button class="btn sm" data-act="case" data-id="' + esc(c.id) + '">AS 건 열기</button>' +
         '<button class="btn sm" data-act="csHoldOpen" data-id="' + esc(c.id) + '">CS팀 확인중</button>' + phFixBtn_(c) +
-        (miss.length ? '<button class="btn sm red" data-act="writeOff" data-id="' + esc(c.id) + '" title="안 들어온 것만 손망실(회수 포기) — 회수된 것은 검사 계속">회수 포기</button>' : '') + '</div></div>';
+        (miss.length ? '<button class="btn sm red" data-act="writeOff" data-id="' + esc(c.id) + '" title="안 들어온 것만 손망실(회수 포기), 회수된 것은 검사 계속">회수 포기</button>' : '') +
+        (IDX.st[c.id].chk.length ? '<button class="btn sm" data-act="checkOk" data-id="' + esc(c.id) + '">S/N 확인 완료</button>' : '') + '</div></div>';
     }).join('') : '<div class="empty">부족한 건이 없습니다.</div>') + '</div>';
-  return '<div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div>' + right + '</div><div>' + orphFindCard_() + (orphCard_() || '<div class="card"><div class="hd"><h3>매장 출처 확인 불가 회수분</h3></div><div class="empty">없습니다.</div></div>') + '</div></div>';
+  return right;
 }
 function scanPanel_(rw) {
   rw = (rw || []).slice().sort(function (a, b) { return String(a.returnDoneAt || a.outDate).localeCompare(String(b.returnDoneAt || b.outDate)); });
@@ -4198,9 +4286,9 @@ var ACT = {
   },
   orphNote: function (d, b) { var o = (S.data.orphans || []).filter(function (x) { return x.sn === d.sn; })[0] || {}; ask_(d.sn + ' 메모', { title: '메모', input: o.note || '', ph: '예: 매장 확인 중, 접수 누락', yes: '저장' }).then(function (v) { if (v === null) return; run('orphanUpdate', { sn: d.sn, note: v }, '메모를 남겼어요.', b); }); },
   orphDismiss: function (d, b) { if (!askGate_(d.sn + ' — 매칭 안 됨 목록에서 뺄까요? (잘못 찍은 경우 등)', function () { ACT.orphDismiss(d, b); })) return; run('orphanUpdate', { sn: d.sn, dismiss: true }, '목록에서 뺐어요.', b); },
-  rvGo: function () {
+  rvGo: function (d, b) {
     var el = $('#rvScan'); if (!el) return;
-    if (S.rvLock) return toast('중복 바코드 확인 후 [확인 · 계속 찍기]를 먼저 눌러 주세요.', true);
+    if (S.rvLock) return toast('중복 바코드 확인 후 [확인, 계속 찍기]를 먼저 눌러 주세요.', true);
     var toks = (el.value.toUpperCase().replace(/(\d)-(?=\d)/g, '$1').match(/[A-Z0-9]{8,}/g) || []).filter(function (x, i, a) { return a.indexOf(x) === i; });
     var boxNos = toks.filter(function (x) { return /^\d{10,14}$/.test(x); }), sns = toks.filter(function (x) { return !/^\d{10,14}$/.test(x); });
     if (boxNos.length) call('boxIn', { nos: boxNos }).then(function (r) {
@@ -4210,13 +4298,40 @@ var ACT = {
     }).catch(function (e) { toast(e.message || String(e), true); });
     if (!sns.length) { el.value = ''; if (!boxNos.length) toast('바코드를 찍거나 S/N을 입력해 주세요.', true); return; }
     if (sns.length > 300) return toast('한 번에 300개까지 확인할 수 있어요. 나눠서 확인해 주세요.', true);
-    var prev = S.scanBatch ? S.scanBatch.sns : [];
-    S.scanBatch = { sns: prev.concat(sns.filter(function (x) { return prev.indexOf(x) < 0; })), at: nowHm_() };
-    el.value = ''; render();
-    var m = batchMatch_(S.scanBatch.sns), un = m.unknown.filter(function (x) { return !(S.data.orphans || []).some(function (o) { return o.sn === x.sn && o.status === 'open'; }); });
-    if (un.length) call('orphanAdd', { items: un.map(function (x) { return { sn: x.sn, kind: x.inbox ? 'inbox' : 'unknown', inboxId: x.inbox ? x.inbox.id : '', store: x.inbox ? x.inbox.store : '', msg: x.inbox ? '' : '접수된 AS 건에 없는 S/N' }; }) }).then(function (r) { if (r && r.auto && r.auto.length) toast('우리 교환품 ' + r.auto.length + '개는 같은 매장 건에 바로 회수 연결했어요 — ' + r.auto.map(function (x) { return x.store + ' ' + x.label; }).join(', ')); return load(true); }).catch(function () { });
-    toast(sns.length + '개 확인 — 일치 ' + m.matchedN + '개 · 이미 처리됨 ' + m.dup.length + '개' + (m.unknown.length ? ' · 매장 출처 확인 불가 ' + m.unknown.length + '개 (AS 회수분 등록 › 확인 필요)' : ''));
-    var r2 = $('#rvScan'); if (r2) r2.focus();
+    if (S.busy) return;
+    var raw = el.value; el.value = ''; var cn = $('#rvCnt'); if (cn) cn.textContent = '';
+    return run('scanReturns', { sns: sns }, function (r) {
+      var c = function (k) { return r.results.filter(function (x) { return k.indexOf(x.status) >= 0; }).length; };
+      return '회수 처리 ' + c(['ok']) + '개' + (c(['dup']) ? ', 이미 처리된 S/N ' + c(['dup']) + '개' : '') + (c(['unknown', 'inbox']) ? ', 매장 확인 불가 ' + c(['unknown', 'inbox']) + '개' : '');
+    }, b).then(function (r) {
+      var r2;
+      if (r) S.scan = (r.results || []).slice().reverse().concat(S.scan || []).slice(0, 200);
+      render(); r2 = $('#rvScan'); if (r2) { if (!r && !r2.value) r2.value = raw; r2.focus(); }
+    }, function () { var r3 = $('#rvScan'); if (r3 && !r3.value) r3.value = raw; });
+  },
+  recvUndo: function (d, b) {
+    var u0 = IDX.unitById[d.u];
+    if (d.g && u0 && (!u0.recvAt || d10(u0.recvAt) < today()) && !askGate_(u0.recvSn + ' 배정을 취소할까요? 티오더 시트의 회수 S/N도 지워져요.', function () { ACT.recvUndo(d, b); })) return;
+    return run('recvUndo', { unitId: d.u }, function (r) { return r.sn + ' 배정을 취소했어요' + (r.sheetClear === 'error' || r.sheetClear === 'row shifted' ? '. 티오더 시트의 회수 S/N은 직접 지워 주세요' : '') + '.'; }, b)
+      .then(function (r) { if (r && S.recvDone) { delete S.recvDone[r.sn]; render(); } });
+  },
+  recvNoSn: function (d, b) {
+    var c = IDX.caseById[($('#nsCase') || {}).value], n = Math.floor(+($('#nsN') || {}).value || 0), dt = ($('#nsDate') || {}).value || today();
+    if (!c) return toast('매장 건을 골라 주세요.', true);
+    var free = unitsOf(c).filter(isMiss).length;
+    if (n < 1 || n > free) return toast('수량은 1부터 ' + free + '까지 넣어 주세요 (빈 칸 ' + free + '개).', true);
+    return run('receive', { caseId: c.id, recvDate: dt, items: [], recvSns: [], noSn: n }, c.store + ' S/N 식별 불가 ' + n + '개를 회수로 등록했어요.', b);
+  },
+  recvShortTog: function () { S.recvShort = !S.recvShort; render(); },
+  ofToggle: function () { S.ofOpen = !S.ofOpen; render(); var o = $('#ofScan'); if (o && S.ofOpen) o.focus(); },
+  recvPick: function (d) { S.recvPick = d.k ? { key: d.k, caseId: d.id } : null; render(); },
+  recvKeep: function (d) { S.recvKeep = S.recvKeep || {}; S.recvKeep[d.u] = 1; render(); },
+  recvPickGo: function (d, b) {
+    var pk = S.recvPick, x = pk && recvRows_().filter(function (r) { return (r.unitId || r.sn) === pk.key; })[0];
+    var c = x && x.cands.filter(function (y) { return y.caseId === pk.caseId; })[0];
+    if (!c) { S.recvPick = null; return render(); }
+    return run(x.unitId ? 'recvMove' : 'assignScan', x.unitId ? { unitId: x.unitId, caseId: c.caseId } : { sn: x.sn, caseId: c.caseId }, function (r) { return c.store + ' ' + c.cid + '에 배정했어요' + (r.sheetClear === 'error' || r.sheetClear === 'row shifted' ? '. 원래 건의 티오더 시트 회수 S/N은 직접 지워 주세요' : '') + '.'; }, b)
+      .then(function () { S.recvPick = null; S.recvDone = S.recvDone || {}; S.recvDone[x.sn] = 1; render(); });
   },
   boxIn: function (d, b) { run('boxIn', { nos: [d.no] }, '박스를 우리 창고 입고로 기록했어요.', b); },
   boxPick: function (d, b) { run('boxPickReq', { nos: [d.no] }, '외주창고 반출 요청함으로 기록했어요.', b); },
@@ -4592,8 +4707,8 @@ document.addEventListener('input', function (e) {
   var dup = toks.filter(function (x, k) { return toks.indexOf(x) < k; })[0];
   if (dup && !S.rvLock) { var at = v.toUpperCase().lastIndexOf(dup); e.target.value = v.slice(0, at) + v.slice(at + dup.length); S.rvLock = dup; e.target.readOnly = true; beep_(); }
   var n = (e.target.value.toUpperCase().match(/[A-Z0-9]{8,}/g) || []).filter(function (x, k, a) { return a.indexOf(x) === k; }).length, el = $('#rvCnt');
-  if (el) el.innerHTML = S.rvLock ? '<div style="background:var(--red);color:#fff;padding:10px 12px;border-radius:10px;font-size:15px;margin-top:4px"><b>⛔ 중복 바코드: ' + esc(S.rvLock) + '</b> — 이미 찍은 제품이에요. 중복된 건 빼 뒀어요. 지금까지 <b>' + n + '개</b>. 덜 찍힌 제품이 없는지 확인한 뒤 눌러 주세요 <button class="btn sm" data-act="rvUnlock" style="margin-left:8px">확인 · 계속 찍기</button></div>'
-    : n ? '<b>' + n + '개</b> 입력됨 — 다 찍었으면 [확인]' : '';
+  if (el) el.innerHTML = S.rvLock ? '<div style="background:var(--red);color:#fff;padding:10px 12px;border-radius:10px;font-size:15px;margin-top:4px"><b>⛔ 중복 바코드: ' + esc(S.rvLock) + '</b> 이미 찍은 제품이에요. 중복된 건 빼 뒀어요. 지금까지 <b>' + n + '개</b>. 덜 찍힌 제품이 없는지 확인한 뒤 눌러 주세요 <button class="btn sm" data-act="rvUnlock" style="margin-left:8px">확인, 계속 찍기</button></div>'
+    : n ? '<b>' + n + '개</b> 입력됨, 다 찍었으면 [회수 처리]' : '';
 });
 document.addEventListener('input', function (e) {
   if (e.target.id === 'qcRejSns' && S.qcOpen) {
